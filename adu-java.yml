@@ -1,5 +1,5 @@
-trigger: none
-
+trigger: 
+  - master
 variables:
   acrName: "shark007"                     # your ACR name
   acrLoginServer: "$(acrName).azurecr.io"
