@@ -39,6 +39,7 @@ stages:
         dockerfile: "backend/Dockerfile"
         tags: |
           $(Build.BuildId)
+          latest
 
     # Build & push frontend Docker image
     - task: Docker@2
@@ -50,6 +51,7 @@ stages:
         dockerfile: "frontend/Dockerfile"
         tags: |
           $(Build.BuildId)
+          latest
 
 - stage: Deploy
   displayName: "Deploy to Azure Web Apps"
