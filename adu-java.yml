@@ -1,77 +1,86 @@
-trigger: 
+trigger:
   - master
+
 variables:
-  acrName: "shark007"                     # your ACR name
+  # Azure Container Registry
+  acrName: "shark007"                     
   acrLoginServer: "$(acrName).azurecr.io"
+
+  # Docker image names with dynamic build ID
   backendImage: "$(acrLoginServer)/backend:$(Build.BuildId)"
   frontendImage: "$(acrLoginServer)/frontend:$(Build.BuildId)"
 
 pool:
-  name: "Adarsh-linux"   # use your self-hosted agent pool name
+  name: "Adarsh-linux"   # Self-hosted Linux agent pool
 
 stages:
 - stage: Build
-  displayName: "Build JARs and Docker Images"
+  displayName: "Build Backend & Frontend and Docker Images"
   jobs:
   - job: BuildJob
+    displayName: "Build Job"
     steps:
-    # Backend build
-    - task: Maven@3
-      displayName: "Build Backend"
-      inputs:
-        mavenPomFile: "backend/pom.xml"
-        goals: "clean package -DskipTests"
+      # --- Backend Maven Build ---
+      - task: Maven@3
+        displayName: "Build Backend"
+        inputs:
+          mavenPomFile: "backend/pom.xml"
+          goals: "clean package -DskipTests"
 
-    # Frontend build
-    - task: Maven@3
-      displayName: "Build Frontend"
-      inputs:
-        mavenPomFile: "frontend/pom.xml"
-        goals: "clean package -DskipTests"
+      # --- Frontend Maven Build ---
+      - task: Maven@3
+        displayName: "Build Frontend"
+        inputs:
+          mavenPomFile: "frontend/pom.xml"
+          goals: "clean package -DskipTests"
 
-    # Build & push backend Docker image
-    - task: Docker@2
-      displayName: "Build & Push Backend Image"
-      inputs:
-        containerRegistry: "docker-acr-shark"   # your service connection name
-        repository: "backend"
-        command: buildAndPush
-        dockerfile: "backend/Dockerfile"
-        tags: |
-          $(Build.BuildId)
-          latest
+      # --- Build & Push Backend Docker Image ---
+      - task: Docker@2
+        displayName: "Build & Push Backend Docker Image"
+        inputs:
+          containerRegistry: "docker-acr-shark"   # Your ACR service connection
+          repository: "backend"
+          command: buildAndPush
+          dockerfile: "backend/Dockerfile"
+          tags: |
+            $(Build.BuildId)
+            latest
 
-    # Build & push frontend Docker image
-    - task: Docker@2
-      displayName: "Build & Push Frontend Image"
-      inputs:
-        containerRegistry: "docker-acr-shark"
-        repository: "frontend"
-        command: buildAndPush
-        dockerfile: "frontend/Dockerfile"
-        tags: |
-          $(Build.BuildId)
-          latest
+      # --- Build & Push Frontend Docker Image ---
+      - task: Docker@2
+        displayName: "Build & Push Frontend Docker Image"
+        inputs:
+          containerRegistry: "docker-acr-shark"
+          repository: "frontend"
+          command: buildAndPush
+          dockerfile: "frontend/Dockerfile"
+          tags: |
+            $(Build.BuildId)
+            latest
 
 - stage: Deploy
-  displayName: "Deploy to Azure Web Apps"
+  displayName: "Deploy Backend & Frontend to Azure Web Apps"
   dependsOn: Build
   jobs:
-  - job: DeployBackend
-    steps:
-    - task: AzureWebAppContainer@1
-      displayName: "Deploy Backend"
-      inputs:
-        azureSubscription: "adarsh-azure"   # your Azure RM service connection
-        appName: "backend-adarsh"                     # Azure Web App name for backend
-        containers: "$(backendImage)"
+    # --- Deploy Backend ---
+    - job: DeployBackend
+      displayName: "Deploy Backend to Azure"
+      steps:
+        - task: AzureWebAppContainer@1
+          displayName: "Deploy Backend Container"
+          inputs:
+            azureSubscription: "adarsh-azure"      # Your Azure RM service connection
+            appName: "backend-adarsh"             # Azure Web App name
+            containers: "$(backendImage)"
 
-  - job: DeployFrontend
-    steps:
-    - task: AzureWebAppContainer@1
-      displayName: "Deploy Frontend"
-      inputs:
-        azureSubscription: "adarsh-azure"
-        appName: "frontend-adarsh"                   # Azure Web App name for frontend
-        containers: "$(frontendImage)"
+    # --- Deploy Frontend ---
+    - job: DeployFrontend
+      displayName: "Deploy Frontend to Azure"
+      steps:
+        - task: AzureWebAppContainer@1
+          displayName: "Deploy Frontend Container"
+          inputs:
+            azureSubscription: "adarsh-azure"
+            appName: "frontend-adarsh"
+            containers: "$(frontendImage)"
 
