@@ -1,0 +1,75 @@
+trigger: none
+
+variables:
+  acrName: "shark007"                     # your ACR name
+  acrLoginServer: "$(acrName).azurecr.io"
+  backendImage: "$(acrLoginServer)/backend:$(Build.BuildId)"
+  frontendImage: "$(acrLoginServer)/frontend:$(Build.BuildId)"
+
+pool:
+  name: "Adarsh-linux"   # use your self-hosted agent pool name
+
+stages:
+- stage: Build
+  displayName: "Build JARs and Docker Images"
+  jobs:
+  - job: BuildJob
+    steps:
+    # Backend build
+    - task: Maven@3
+      displayName: "Build Backend"
+      inputs:
+        mavenPomFile: "backend/pom.xml"
+        goals: "clean package -DskipTests"
+
+    # Frontend build
+    - task: Maven@3
+      displayName: "Build Frontend"
+      inputs:
+        mavenPomFile: "frontend/pom.xml"
+        goals: "clean package -DskipTests"
+
+    # Build & push backend Docker image
+    - task: Docker@2
+      displayName: "Build & Push Backend Image"
+      inputs:
+        containerRegistry: "docker-acr-shark"   # your service connection name
+        repository: "backend"
+        command: buildAndPush
+        dockerfile: "backend/Dockerfile"
+        tags: |
+          $(Build.BuildId)
+
+    # Build & push frontend Docker image
+    - task: Docker@2
+      displayName: "Build & Push Frontend Image"
+      inputs:
+        containerRegistry: "docker-acr-shark"
+        repository: "frontend"
+        command: buildAndPush
+        dockerfile: "frontend/Dockerfile"
+        tags: |
+          $(Build.BuildId)
+
+- stage: Deploy
+  displayName: "Deploy to Azure Web Apps"
+  dependsOn: Build
+  jobs:
+  - job: DeployBackend
+    steps:
+    - task: AzureWebAppContainer@1
+      displayName: "Deploy Backend"
+      inputs:
+        azureSubscription: "adarsh-azure"   # your Azure RM service connection
+        appName: "backend-adarsh"                     # Azure Web App name for backend
+        containers: "$(backendImage)"
+
+  - job: DeployFrontend
+    steps:
+    - task: AzureWebAppContainer@1
+      displayName: "Deploy Frontend"
+      inputs:
+        azureSubscription: "adarsh-azure"
+        appName: "frontend-adarsh"                   # Azure Web App name for frontend
+        containers: "$(frontendImage)"
+
